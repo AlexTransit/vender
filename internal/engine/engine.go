@@ -99,7 +99,7 @@ func (e *Engine) resolve(action string) (Doer, error) {
 	// e.Log.Debugf("engine.resolve action=%s", action)
 	e.lk.RLock()
 	defer e.lk.RUnlock()
-	return e.locked_resolve(action)
+	return e.lockedResolve(action)
 }
 
 type token struct {
@@ -122,7 +122,7 @@ func parseArg(s string) token {
 	}
 }
 
-func (e *Engine) locked_resolve(action string) (d Doer, err error) {
+func (e *Engine) lockedResolve(action string) (d Doer, err error) {
 	var ok bool
 	d, ok = e.actions[action]
 	if ok {
