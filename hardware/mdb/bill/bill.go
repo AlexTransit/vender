@@ -577,7 +577,7 @@ func (bv *BillValidator) setEscrowBill(n currency.Nominal) {
 	atomic.StoreUint32((*uint32)(&bv.EscrowBill), uint32(n))
 }
 
-func (bv *BillValidator) acceptNominals(minNominal currency.Amount, maxNominal currency.Amount) (bitSet uint16) {
+func (bv *BillValidator) acceptNominals(minNominal, maxNominal currency.Amount) (bitSet uint16) {
 	for i, n := range bv.nominals {
 		if n == 0 {
 			continue
