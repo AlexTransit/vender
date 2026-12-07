@@ -41,7 +41,7 @@ engine {
 
 	env.requireState(t, types.StateFrontSelect)
 
-	require.NoError(t, moneysys.XXX_InjectCoin(ctx, 700))
+	require.NoError(t, moneysys.InjectCoin(ctx, 700))
 	env.requireDisplay(t, fmt.Sprintf("%s7", g.Config.UI_config.Front.MsgCredit), " ")
 
 	env.emit(env._Key('1'))
@@ -86,7 +86,7 @@ engine {
 	env.requireState(t, types.StateFrontSelect)
 
 	// Вносим 5 рублей — меньше цены (10 рублей)
-	require.NoError(t, moneysys.XXX_InjectCoin(ctx, 500))
+	require.NoError(t, moneysys.InjectCoin(ctx, 500))
 	env.requireDisplay(t, fmt.Sprintf("%s5", g.Config.UI_config.Front.MsgCredit), " ")
 
 	env.emit(env._Key('2'))
@@ -105,7 +105,7 @@ engine {
 	)
 
 	// Добавляем ещё 5 рублей
-	require.NoError(t, moneysys.XXX_InjectCoin(ctx, 500))
+	require.NoError(t, moneysys.InjectCoin(ctx, 500))
 	env.requireState(t, types.StateFrontAccept)
 	env.requireState(t, types.StateFrontEnd)
 
@@ -135,7 +135,7 @@ engine {
 
 	env.requireState(t, types.StateFrontSelect)
 
-	require.NoError(t, moneysys.XXX_InjectCoin(ctx, 700))
+	require.NoError(t, moneysys.InjectCoin(ctx, 700))
 	env.requireDisplay(t, fmt.Sprintf("%s7", g.Config.UI_config.Front.MsgCredit), " ")
 
 	// money-abort должен идти с Source=MoneySourceTag, иначе IsMoneyAbort его
@@ -183,7 +183,7 @@ engine {
 
 	env.requireState(t, types.StateFrontSelect)
 
-	require.NoError(t, moneysys.XXX_InjectCoin(ctx, 500))
+	require.NoError(t, moneysys.InjectCoin(ctx, 500))
 	env.requireDisplay(t, fmt.Sprintf("%s5", g.Config.UI_config.Front.MsgCredit), " ")
 
 	env.emit(env._Key('2'))
@@ -236,7 +236,7 @@ engine {
 	)
 
 	// Внесение наличных больше стоимости напитка
-	require.NoError(t, moneysys.XXX_InjectCoin(ctx, 1000))
+	require.NoError(t, moneysys.InjectCoin(ctx, 1000))
 	env.requireDisplay(
 		t,
 		fmt.Sprintf("%s10", g.Config.UI_config.Front.MsgCredit),
@@ -308,7 +308,7 @@ engine {
 	)
 
 	// Вносим больше стоимости напитка — должна получиться сдача
-	require.NoError(t, moneysys.XXX_InjectCoin(ctx, 1000))
+	require.NoError(t, moneysys.InjectCoin(ctx, 1000))
 	env.requireDisplay(
 		t,
 		fmt.Sprintf("%s10", g.Config.UI_config.Front.MsgCredit),

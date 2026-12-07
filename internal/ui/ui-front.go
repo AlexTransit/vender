@@ -258,7 +258,7 @@ func (ui *UI) tuneScreen(e types.InputEvent) (l1, l2 string) {
 	return l1, l2
 }
 
-func createScale(currentValue uint8, maximumValue uint8, defaultValue uint8) (ba [13]byte) {
+func createScale(currentValue , maximumValue , defaultValue uint8) (ba [13]byte) {
 	ba = [13]byte{'-', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', '+'}
 	for i := uint8(2); i <= maximumValue+2; i++ {
 		ba[i] = 0x3d
@@ -316,7 +316,7 @@ func (ui *UI) onFrontAccept(ctx context.Context) types.UiState {
 	return types.StateBroken
 }
 
-func TuneValueToByte(currentValue uint8, defaultValue uint8) []byte {
+func TuneValueToByte(currentValue , defaultValue uint8) []byte {
 	if currentValue == defaultValue {
 		return nil
 	}

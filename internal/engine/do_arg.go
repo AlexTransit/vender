@@ -111,19 +111,15 @@ func (seq *Seq) Apply(arg Arg) (Doer, bool, error) {
 			result.Append(child)
 			continue
 		}
-		new, applied, err := ArgApply(child, arg)
+		newDoer, applied, err := ArgApply(child, arg)
 		// log.Printf("- %s child=%s arg=%v -> applied=%t err=%v new=%#v", seq.String(), child.String(), arg, applied, err, new)
 		switch errors.Cause(err) {
 		case nil: // success path
 			places++
 			found = applied
-			result.Append(new)
+			result.Append(newDoer)
 
-		case ErrArgOverwrite:
-			places++
-			result.Append(child)
-
-		case ErrArgNotApplied:
+		case ErrArgOverwrite, ErrArgNotApplied:
 			places++
 			result.Append(child)
 
@@ -139,7 +135,7 @@ func (seq *Seq) Apply(arg Arg) (Doer, bool, error) {
 }
 
 func (rse *RestartError) Apply(arg Arg) (Doer, bool, error) {
-	new, applied, err := ArgApply(rse.Doer, arg)
+	newDoer, applied, err := ArgApply(rse.Doer, arg)
 	if err != nil {
 		return nil, false, err
 	}
@@ -147,7 +143,7 @@ func (rse *RestartError) Apply(arg Arg) (Doer, bool, error) {
 		return rse, false, nil
 	}
 	re := &RestartError{
-		Doer:  new,
+		Doer:  newDoer,
 		Check: rse.Check,
 		Reset: rse.Reset,
 	}

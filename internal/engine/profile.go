@@ -8,7 +8,7 @@ import (
 type ProfileFunc func(Doer, time.Duration)
 
 // SetProfile re=nil or fun=nil to disable profiling.
-func (e *Engine) SetProfile(re *regexp.Regexp, min time.Duration, fun ProfileFunc) {
+func (e *Engine) SetProfile(re *regexp.Regexp, minTime time.Duration, fun ProfileFunc) {
 	fast := uint32(0)
 	if re != nil || fun != nil {
 		fast = 1
@@ -18,7 +18,7 @@ func (e *Engine) SetProfile(re *regexp.Regexp, min time.Duration, fun ProfileFun
 	defer e.profile.Unlock()
 	e.profile.re = re
 	e.profile.fun = fun
-	e.profile.min = min
+	e.profile.min = minTime
 }
 
 func (e *Engine) matchProfile(s string) (ProfileFunc, time.Duration) {

@@ -117,10 +117,8 @@ func (seq *Seq) String() string {
 
 func (seq *Seq) cloneEmpty() *Seq {
 	newSeq := NewSeq(seq.name)
-	if n := len(seq.items); n > cap(newSeq.items) {
-		newSeq.items = make([]Doer, 0, len(seq.items))
-		newSeq.ErrorActions = make(map[string]ErrorActionEntry)
-	}
+	newSeq.items = make([]Doer, 0, len(seq.items))
+	newSeq.ErrorActions = make(map[string]ErrorActionEntry)
 	return newSeq
 }
 

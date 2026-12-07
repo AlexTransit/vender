@@ -48,7 +48,7 @@ func loadFontFace(size float64) (font.Face, error) {
 	return f, nil
 }
 
-func (d *Display) DrawText(text string, size float64, x float64, y float64) error {
+func (d *Display) DrawText(text string, size, x, y float64) error {
 	dc := gg.NewContext(d.size.X, d.size.Y)
 	dc.SetRGB(1, 1, 1)
 	dc.Clear()
@@ -68,9 +68,9 @@ func (d *Display) DrawText(text string, size float64, x float64, y float64) erro
 }
 
 func (d *Display) rgba(img *image.RGBA) {
-	min, max := img.Bounds().Min, img.Bounds().Max
-	for y := min.Y; y < max.Y; y++ {
-		for x := min.X; x < max.X; x++ {
+	minSize, maxSize := img.Bounds().Min, img.Bounds().Max
+	for y := minSize.Y; y < maxSize.Y; y++ {
+		for x := minSize.X; x < maxSize.X; x++ {
 			i := img.PixOffset(x, y)
 			d.set(x, y, color.RGBA{
 				R: img.Pix[i],
@@ -84,7 +84,7 @@ func (d *Display) rgba(img *image.RGBA) {
 
 // OverlayText накладывает однострочный текст поверх буфера.
 // Если bgColor == nil или его альфа-канал == 0, фон не рисуется.
-func (d *Display) OverlayText(text string, size float64, x float64, y float64, fgColor, bgColor color.Color) error {
+func (d *Display) OverlayText(text string, size, x, y float64, fgColor, bgColor color.Color) error {
 	tmp := image.NewRGBA(image.Rect(0, 0, d.size.X, d.size.Y))
 	draw.Draw(tmp, d.buf.Bounds(), d.buf, image.Point{}, draw.Src)
 
@@ -112,7 +112,7 @@ func (d *Display) OverlayText(text string, size float64, x float64, y float64, f
 	return d.Flush()
 }
 
-func (d *Display) OverlayTextSimple(text string, size float64, x float64, y float64) error {
+func (d *Display) OverlayTextSimple(text string, size, x, y float64) error {
 	fgColor := color.RGBA{255, 255, 255, 255}
 	bgColor := color.RGBA{0, 0, 0, 180}
 	return d.OverlayText(text, size, x, y, fgColor, bgColor)
