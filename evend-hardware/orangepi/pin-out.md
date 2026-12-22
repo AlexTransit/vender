@@ -1,5 +1,24 @@
 # EVEND Hardware — OrangePi Pin-Out (1–44)
 
+gpioinfo показывает чипы и линии. 
+например для OPI 4 Pro
+gpiochip0 - 352 lines:
+        line   0:       unnamed                 input
+        line   1:       unnamed                 input
+...
+gpiochip1 - 64 lines:
+        line   0:       unnamed                 input consumer=kernel
+        line   1:       unnamed                 input consumer=kernel
+        line   2:       unnamed                 output
+        line   3:       unnamed                 output
+        line   4:       unnamed                 input
+
+при использовании pin8 (358) в конфигурации надо указывать rs = "/dev/gpiochip1:6"
+надо явно указывать линию. gpiochip0 занимает 352 линии. 
+для линий > 352 надо указывать gpiochip1 и вычесть линии gpiochip0 
+358 - 352 = 6
+
+
 ## Таблица пинов
 
 | 4Pro | PC2 | Lite | Name  | pin| pin| Name | Lite | PC2  |4Pro |
