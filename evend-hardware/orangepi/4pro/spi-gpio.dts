@@ -1,0 +1,69 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+    fragment@0 {
+        target-path = "/";
+        __overlay__ {
+            spi_gpio: spi-gpio {
+                compatible = "spi-gpio";
+                #address-cells = <1>;
+                #size-cells = <0>;
+
+                sck-gpios  = <&pio 4 1 0>;    /* PE1  CLK  */
+                mosi-gpios = <&pio 4 2 0>;    /* PE2  MOSI */
+                miso-gpios = <&pio 4 3 0>;    /* PE3  MISO */
+                cs-gpios   = <&pio 4 12 1>,   /* PE12 CS0 mega */
+                             <&pio 3 4 1>;    /* PD4  CS1 display */
+                num-chipselects = <2>;
+
+                spidev@0 {
+                    compatible = "rohm,dh2228fv";
+                    reg = <0>;
+                    spi-max-frequency = <500000>;
+                };
+
+                display@1 {
+                    compatible = "samsung,s6d02a1";
+                    reg = <1>;
+                    spi-max-frequency = <16000000>;
+                    spi-cpol;
+                    spi-cpha;
+                    rotate = <180>;
+                    width = <240>;
+                    height = <320>;
+                    buswidth = <8>;
+                    txbuflen = <153600>;
+                    reset-gpios = <&pio 3 3 1>;   /* PD3 */
+                    dc-gpios    = <&pio 3 2 0>;   /* PD2 */
+                    led-gpios   = <&pio 3 1 0>;   /* PD1 */
+                    debug = <0>;
+                    init = <
+                        0x1000001
+                        0x2000096
+
+                        0x1000011
+                        0x100003a 0x05
+                        0x10000b2 0x05 0x05 0x00 0x33 0x33
+                        0x10000b7 0x75
+                        0x10000c2 0x01 0xff
+                        0x10000c3 0x13
+                        0x10000c4 0x20
+                        0x10000bb 0x22
+                        0x10000c5 0x20
+                        0x10000d0 0xa4 0xa1
+                        0x1000029
+                        0x1000021
+                        0x1000036 0xc0
+                        0x100002a 0x00 0x00 0x00 0xef
+                        0x100002b 0x00 0x00 0x01 0x3f
+                        0x100002c
+                        0x10000e0 0xd0 0x05 0x0a 0x09 0x08 0x05 0x2e 0x44 0x45 0x0f 0x17 0x16 0x2b 0x33
+                        0x10000e1 0xd0 0x05 0x0a 0x09 0x08 0x05 0x2e 0x43 0x45 0x0f 0x16 0x16 0x2b 0x33
+                        0x2000064
+                    >;
+                };
+            };
+        };
+    };
+};
