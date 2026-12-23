@@ -101,7 +101,6 @@ func generateDoc(t reflect.Type, prefix string, comments map[string]map[string]F
 		typeName = elem.PkgPath() + "." + elem.Name()
 	}
 	for field := range t.Fields() {
-		field := field
 		if !field.IsExported() {
 			continue
 		}

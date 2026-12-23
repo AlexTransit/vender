@@ -227,7 +227,6 @@ func walkType(t reflect.Type, prefix string, comments map[string]map[string]Fiel
 	}
 	typeComments := comments[t.PkgPath()+"."+t.Name()]
 	for field := range t.Fields() {
-		field := field
 		if !field.IsExported() {
 			continue
 		}

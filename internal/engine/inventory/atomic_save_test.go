@@ -54,7 +54,7 @@ func TestInventorySaveLoadConcurrent(t *testing.T) {
 		}
 	}()
 	// параллельное изменение остатков (выдача товара)
-	for k := 0; k < 4; k++ {
+	for k := range 4 {
 		i := k
 		go func() {
 			defer wg.Done()

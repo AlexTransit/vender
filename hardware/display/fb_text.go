@@ -194,8 +194,8 @@ func isOpaque(c color.Color) bool {
 func wrapWords(dc *gg.Context, text string, maxWidth float64) []string {
 	var lines []string
 
-	paragraphs := strings.Split(text, "\n")
-	for _, p := range paragraphs {
+	paragraphs := strings.SplitSeq(text, "\n")
+	for p := range paragraphs {
 		if strings.TrimSpace(p) == "" {
 			lines = append(lines, "") // сохраняем пустую строку от \n\n
 			continue
