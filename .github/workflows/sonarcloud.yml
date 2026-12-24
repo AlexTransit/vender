@@ -22,11 +22,6 @@ jobs:
         with:
           fetch-depth: 0 # full history is required for accurate new-code / PR decorations
 
-      - name: Install ALSA dev headers
-        # github.com/ebitengine/oto/v3 requires libasound2 (cgo) to build,
-        # otherwise `go test ./...` fails with "Package 'alsa' not found".
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
-
       - name: Set up Go
         uses: actions/setup-go@v5
         with:

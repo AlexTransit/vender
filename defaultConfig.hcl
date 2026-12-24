@@ -308,6 +308,9 @@ sound {
 # RU: Частота дискретизации аудио файлов в Гц.
 # EN: Audio file sample rate in Hz.
   sample_rate    = 11025
+# RU: Имя ALSA-устройства (например "plughw:2,0"). Пусто - автоопределение.
+# EN: ALSA device name (e.g. "plughw:2,0"). Empty means auto-detect.
+  device         = ""
 }
 
 # RU: Конфигурация для системы наблюдения за сервисом. Если стророжевую собаку не кормить то сервис будет перезапущен.
