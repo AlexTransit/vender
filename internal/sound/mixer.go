@@ -179,47 +179,24 @@ func (m *Mixer) Read(p []byte) (int, error) {
 	return n * 4, nil
 }
 
-// WaitDone blocks until all voices finished. Used by PlayFile.
-// It marks voices finished (advancing their position), so it works even if
-// no stream consumes the mixer.
+// WaitDone blocks until the main voice has been fully consumed by the stream
+// (or there is no main voice). Unlike the old skip-based behavior, it does not
+// stop playback. Used by PlayFile for blocking playback.
 func (m *Mixer) WaitDone() {
 	for {
 		m.mu.Lock()
 		main := m.main
-		overlays := make([]*voice, len(m.overlays))
-		copy(overlays, m.overlays)
 		m.mu.Unlock()
 
-		if main != nil {
-			main.skipAll()
-		}
-		for _, v := range overlays {
-			v.skipAll()
-		}
-		if main == nil && len(overlays) == 0 {
+		if main == nil {
 			return
 		}
-		// wait until the voices report finished (they may have been
-		// consumed by the stream concurrently)
-		if main != nil && !main.finished() {
-			select {
-			case <-main.done:
-			case <-time.After(50 * time.Millisecond):
-			}
-			continue
-		}
-		allDone := true
-		for _, v := range overlays {
-			if !v.finished() {
-				select {
-				case <-v.done:
-				case <-time.After(50 * time.Millisecond):
-				}
-				allDone = false
-			}
-		}
-		if allDone {
+		if main.finished() {
 			return
+		}
+		select {
+		case <-main.done:
+		case <-time.After(50 * time.Millisecond):
 		}
 	}
 }

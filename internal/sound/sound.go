@@ -235,11 +235,13 @@ func (s *Sound) loadMainPCM(file string) ([]float32, error) {
 	if _, err := os.Stat(path); err != nil {
 		return nil, err
 	}
-	pcm, err := mp3ToMonoPCM(path)
+	pcm, fileRate, err := mp3ReaderToMonoPCMPath(path)
 	if err != nil {
 		return nil, err
 	}
-	pcm = resampleTo(pcm, s.config.SampleRate, s.config.SampleRate)
+	if fileRate > 0 && fileRate != s.config.SampleRate {
+		pcm = resampleTo(pcm, fileRate, s.config.SampleRate)
+	}
 	s.cache.put(key, pcm)
 	return pcm, nil
 }
@@ -248,10 +250,13 @@ func (ss *Sound) prepareSound(name string, dst *[]float32, file string) {
 	if file == "" {
 		return
 	}
-	pcm, err := mp3ToMonoPCM(s.config.Folder + file)
+	pcm, fileRate, err := mp3ReaderToMonoPCMPath(s.config.Folder + file)
 	if err != nil {
 		s.log.Errorf("load sound %s (%+v)", name, err)
 		return
+	}
+	if fileRate > 0 && fileRate != s.config.SampleRate {
+		pcm = resampleTo(pcm, fileRate, s.config.SampleRate)
 	}
 	*dst = pcm
 }

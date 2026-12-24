@@ -14,6 +14,13 @@ func TestMixerMainModal(t *testing.T) {
 	if !m.IsPlaying() {
 		t.Fatal("expected playing after PlayMain")
 	}
+	// Simulate the output stream consuming the mixer until it ends.
+	buf := make([]byte, 4)
+	for i := 0; i < 10; i++ {
+		if n, err := m.Read(buf); err != nil || n == 0 {
+			break
+		}
+	}
 	m.WaitDone()
 	if m.IsPlaying() {
 		t.Fatal("expected not playing after WaitDone")

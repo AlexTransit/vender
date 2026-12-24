@@ -15,26 +15,29 @@ import (
 	mp3 "github.com/hajimehoshi/go-mp3"
 )
 
-// mp3ToMonoPCM decodes an MP3 file into mono float32 samples [-1, 1].
-func mp3ToMonoPCM(path string) ([]float32, error) {
+// mp3ReaderToMonoPCMPath decodes an MP3 file into mono float32 and reports
+// the file's sample rate.
+func mp3ReaderToMonoPCMPath(path string) ([]float32, int, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer f.Close()
 	return mp3ReaderToMonoPCM(f)
 }
 
-func mp3ReaderToMonoPCM(r io.Reader) ([]float32, error) {
+// mp3ReaderToMonoPCM decodes MP3 into mono float32 and reports the file's
+// sample rate.
+func mp3ReaderToMonoPCM(r io.Reader) ([]float32, int, error) {
 	dec, err := mp3.NewDecoder(r)
 	if err != nil {
-		return nil, fmt.Errorf("mp3 decode: %w", err)
+		return nil, 0, fmt.Errorf("mp3 decode: %w", err)
 	}
 	raw, err := io.ReadAll(dec)
 	if err != nil {
-		return nil, fmt.Errorf("mp3 read: %w", err)
+		return nil, 0, fmt.Errorf("mp3 read: %w", err)
 	}
-	return stereoLE16ToMono(raw), nil
+	return stereoLE16ToMono(raw), dec.SampleRate(), nil
 }
 
 // stereoLE16ToMono converts interleaved 16-bit LE stereo bytes to mono float32.
