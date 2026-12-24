@@ -10,7 +10,6 @@ import (
 	"github.com/AlexTransit/vender/hardware/mdb/evend"
 	config_global "github.com/AlexTransit/vender/internal/config"
 	menu_vmc "github.com/AlexTransit/vender/internal/menu"
-	"github.com/AlexTransit/vender/internal/menu/menu_config"
 	"github.com/AlexTransit/vender/internal/money"
 	"github.com/AlexTransit/vender/internal/sound"
 	"github.com/AlexTransit/vender/internal/types"
@@ -115,10 +114,8 @@ func (ui *UI) onFrontBegin(ctx context.Context) types.UiState {
 func (ui *UI) RefreshUserPresets() {
 	config_global.VMC.User = ui_config.UIUser{
 		KeyboardReadEnable: true,
-		UIMenuStruct: menu_config.UIMenuStruct{
-			Cream: config_global.VMC.Engine.Menu.DefaultCream,
-			Sugar: config_global.VMC.Engine.Menu.DefaultSugar,
-		},
+		Cream:              config_global.VMC.Engine.Menu.DefaultCream,
+		Sugar:              config_global.VMC.Engine.Menu.DefaultSugar,
 	}
 }
 
@@ -258,7 +255,7 @@ func (ui *UI) tuneScreen(e types.InputEvent) (l1, l2 string) {
 	return l1, l2
 }
 
-func createScale(currentValue uint8, maximumValue uint8, defaultValue uint8) (ba [13]byte) {
+func createScale(currentValue, maximumValue, defaultValue uint8) (ba [13]byte) {
 	ba = [13]byte{'-', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', '+'}
 	for i := uint8(2); i <= maximumValue+2; i++ {
 		ba[i] = 0x3d
@@ -316,7 +313,7 @@ func (ui *UI) onFrontAccept(ctx context.Context) types.UiState {
 	return types.StateBroken
 }
 
-func TuneValueToByte(currentValue uint8, defaultValue uint8) []byte {
+func TuneValueToByte(currentValue, defaultValue uint8) []byte {
 	if currentValue == defaultValue {
 		return nil
 	}

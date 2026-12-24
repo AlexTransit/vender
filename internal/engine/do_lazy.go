@@ -9,12 +9,12 @@ import (
 
 func Force(d Doer) (Doer, bool, error) {
 	if f, ok := d.(Forcer); ok {
-		new, forced, err := f.Force()
+		newDoer, forced, err := f.Force()
 		// log.Printf("Force d=%s -> new=%v forced=%t err=%v", d.String(), new, forced, err)
 		if err != nil {
 			return nil, forced, errors.Annotatef(err, "Force %s", d.String())
 		}
-		return new, forced, nil
+		return newDoer, forced, nil
 	}
 	// log.Printf("Force d=%s -> NA", d.String())
 	return d, false, nil
@@ -85,12 +85,12 @@ func (seq *Seq) Force() (Doer, bool, error) {
 	result := seq.cloneEmpty()
 	forcedAny := false
 	for _, child := range seq.items {
-		new, forced, err := Force(child)
+		newDoer, forced, err := Force(child)
 		if err != nil {
 			return nil, forced, errors.Annotatef(err, FmtErrContext, child.String())
 		}
 		forcedAny = forcedAny || forced
-		result.Append(new)
+		result.Append(newDoer)
 	}
 	if !forcedAny {
 		seq.setItems(result.items)

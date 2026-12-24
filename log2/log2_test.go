@@ -109,11 +109,11 @@ func TestErrorConcurrent(t *testing.T) {
 	}
 
 	var wg sync.WaitGroup
-	for i := 0; i < 50; i++ {
+	for i := range 50 {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			for j := 0; j < 100; j++ {
+			for j := range 100 {
 				lg.Errorf("err %d/%d", i, j)
 				lg.Error("same message from all goroutines")
 				_ = ErrStr()

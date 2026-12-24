@@ -90,9 +90,10 @@ type DisplayStruct struct {
 type HD44780Struct struct {
 	// RU: включить поддержку HD44780 дисплея.
 	Enable bool `hcl:"enable"`
-	// RU: путь к gpiochip для управления пинами дисплея.
+	// RU: путь к gpiochip для управления пинами дисплея. Если в pinmap указан только номер пина (без префикса чипа), используется этот gpiochip.
 	PinChip string `hcl:"pin_chip"`
-	// RU: распиновка для четырех битного подключения дисплея. RS, RW, E, D4, D5, D6, D7. Значения должны быть номерами пинов на gpiochip.
+	// RU: распиновка для четырех битного подключения дисплея. RS, RW, E, D4, D5, D6, D7.
+	// Каждое значение — номер пина на gpiochip из pin_chip ("13") или ссылка на любой gpiochip в формате "/dev/gpiochipN:номер" ("/dev/gpiochip1:5"). Пины дисплея могут находиться на разных gpiochip.
 	Pinmap hd44780.PinMap `hcl:"pinmap,block"`
 	// RU: ширина дисплея в символах.
 	Width int `hcl:"width"`
@@ -117,6 +118,8 @@ type MegaStruct struct {
 	// RU: логирование отладочной информации от драйвера Mega. может быть полезно для диагностики проблем с MDB устройствами и клавиатурой evend.
 	LogDebug bool   `hcl:"log_debug,optional"`
 	Spi      string `hcl:"spi,optional"`
+	// RU: режим SPI соединения с драйвером Mega. если на одной шине несколько устройств то режим должен быть одинаковый. иначе будут ощибки из-за неправильного срабатывания клока.
+	SpiMode int `hcl:"spi_mode,optional"`
 	// RU: скорость SPI соединения с драйвером Mega.
 	SpiSpeed string `hcl:"spi_speed,optional"`
 	// RU: gpiochip для прерывания от меги (когда приходит событие от MDB устройства или клавиатуры evend).

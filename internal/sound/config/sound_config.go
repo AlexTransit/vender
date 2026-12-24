@@ -24,4 +24,8 @@ type Config struct {
 	// RU: Частота дискретизации аудио файлов в Гц.
 	// EN: Audio file sample rate in Hz.
 	SampleRate int `hcl:"sample_rate,optional"`
+	// RU: Имя ALSA-устройства (например "plughw:2,0" или "hw:CARD=Device,DEV=0").
+	// Пусто - автоопределение.
+	// EN: ALSA device name (e.g. "plughw:2,0" or "hw:CARD=Device,DEV=0"). Empty means auto-detect.
+	Device string `hcl:"device,optional"`
 }

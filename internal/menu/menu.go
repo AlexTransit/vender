@@ -78,7 +78,7 @@ func Cook(ctx context.Context) error {
 	return err
 }
 
-func ScaleTuneRate(value *uint8, maxTune uint8, center uint8) float32 {
+func ScaleTuneRate(value *uint8, maxTune, center uint8) float32 {
 	if *value > maxTune {
 		*value = maxTune
 	}

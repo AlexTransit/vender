@@ -123,7 +123,7 @@ func (ms *MoneySystem) WithdrawCommit(ctx context.Context, amount currency.Amoun
 	ms.lk.Lock()
 	defer ms.lk.Unlock()
 	ms.Log.Debugf("%s amount=%s dirty=%s", tag, amount.FormatCtx(ctx), ms.dirty.FormatCtx(ctx))
-	ms.locked_zero()
+	ms.lockedZero()
 	return nil
 }
 
@@ -167,7 +167,7 @@ func (ms *MoneySystem) ReturnMoney() error {
 	return nil
 }
 
-func (ms *MoneySystem) locked_zero() {
+func (ms *MoneySystem) lockedZero() {
 	// ms.dirty = 0
 	ms.setDirtyLocked(0)
 	ms.billCredit.Clear()

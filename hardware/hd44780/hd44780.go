@@ -2,8 +2,10 @@ package hd44780
 
 import (
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/juju/errors"
 	"github.com/temoto/gpio-cdev-go"
 )
 
@@ -27,8 +29,7 @@ const ddramWidth = 0x40
 
 type LCD struct {
 	control Control
-	pinChip gpio.Chiper
-	pins    gpio.Lineser
+	groups  []*lineGroup
 	pin_rs  gpio.LineSetFunc // command/data, aliases: A0, RS
 	pin_rw  gpio.LineSetFunc // read/write
 	pin_e   gpio.LineSetFunc // enable
@@ -36,6 +37,15 @@ type LCD struct {
 	pin_d5  gpio.LineSetFunc
 	pin_d6  gpio.LineSetFunc
 	pin_d7  gpio.LineSetFunc
+}
+
+// lineGroup is one gpiochip with the LCD lines requested on it. The pins of
+// one display may live on different gpiochips, so each distinct chip in the
+// pinmap gets its own group.
+type lineGroup struct {
+	chipName string // gpiochip device path, for diagnostics
+	chip     gpio.Chiper
+	pins     gpio.Lineser
 }
 
 type PinMap struct {
@@ -48,36 +58,119 @@ type PinMap struct {
 	D7 string `hcl:"d7"`
 }
 
+// pinRef is a parsed pinmap value: a plain line number ("13", resolved on the
+// chip passed to Init) or a chip-qualified reference ("/dev/gpiochip1:13").
+type pinRef struct {
+	chip string // gpiochip device path
+	line uint32
+}
+
+func parsePinRef(s, defaultChip string) (pinRef, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return pinRef{}, errors.Errorf("empty pin value, expected line number or chip:line")
+	}
+	chip := defaultChip
+	lineStr := s
+	if i := strings.IndexByte(s, ':'); i >= 0 {
+		chip = strings.TrimSpace(s[:i])
+		lineStr = strings.TrimSpace(s[i+1:])
+		if chip == "" {
+			return pinRef{}, errors.Errorf("empty gpiochip in pin=%q", s)
+		}
+	}
+	line, err := strconv.ParseUint(lineStr, 10, 32)
+	if err != nil {
+		return pinRef{}, errors.Annotatef(err, "pin line=%q expected number", lineStr)
+	}
+	return pinRef{chip: chip, line: uint32(line)}, nil
+}
+
+// Init opens the LCD pins. Each pinmap value is either a plain line number
+// ("13", resolved on the chipName argument) or a chip-qualified reference
+// ("/dev/gpiochip1:13"), so the display can use pins spread across several
+// gpiochips. On any failure all already opened chips/lines are closed.
 func (lcd *LCD) Init(chipName string, pinmap PinMap) error {
-	var err error
-	lcd.pinChip, err = gpio.Open(chipName, "lcd")
-	if err != nil {
-		return err
+	if strings.TrimSpace(chipName) == "" {
+		return errors.Errorf("config: hd44780.pin_chip is empty")
 	}
-	nRS := mustAtou32(pinmap.RS)
-	nRW := mustAtou32(pinmap.RW)
-	nE := mustAtou32(pinmap.E)
-	nD4 := mustAtou32(pinmap.D4)
-	nD5 := mustAtou32(pinmap.D5)
-	nD6 := mustAtou32(pinmap.D6)
-	nD7 := mustAtou32(pinmap.D7)
-	lcd.pins, err = lcd.pinChip.OpenLines(
-		gpio.GPIOHANDLE_REQUEST_OUTPUT, "lcd",
-		nRS, nRW, nE, nD4, nD5, nD6, nD7,
-	)
-	if err != nil {
-		return err
+	values := []string{pinmap.RS, pinmap.RW, pinmap.E, pinmap.D4, pinmap.D5, pinmap.D6, pinmap.D7}
+	refs := make([]pinRef, 0, len(values))
+	for _, v := range values {
+		r, err := parsePinRef(v, chipName)
+		if err != nil {
+			return errors.Annotate(err, "config: hd44780.pinmap")
+		}
+		refs = append(refs, r)
 	}
-	lcd.pin_rs = lcd.pins.SetFunc(nRS)
-	lcd.pin_rw = lcd.pins.SetFunc(nRW)
-	lcd.pin_e = lcd.pins.SetFunc(nE)
-	lcd.pin_d4 = lcd.pins.SetFunc(nD4)
-	lcd.pin_d5 = lcd.pins.SetFunc(nD5)
-	lcd.pin_d6 = lcd.pins.SetFunc(nD6)
-	lcd.pin_d7 = lcd.pins.SetFunc(nD7)
+
+	// group lines per chip, chips in order of first appearance — deterministic
+	chipNames := make([]string, 0, len(refs))
+	chipLines := make(map[string][]uint32)
+	for _, r := range refs {
+		if _, ok := chipLines[r.chip]; !ok {
+			chipNames = append(chipNames, r.chip)
+		}
+		chipLines[r.chip] = append(chipLines[r.chip], r.line)
+	}
+
+	for _, name := range chipNames {
+		ch, err := gpio.Open(name, "lcd")
+		if err != nil {
+			lcd.closeGroups()
+			return errors.Annotatef(err, "open gpiochip=%s", name)
+		}
+		g := &lineGroup{chipName: name, chip: ch}
+		pins, err := ch.OpenLines(gpio.GPIOHANDLE_REQUEST_OUTPUT, "lcd", chipLines[name]...)
+		if err != nil {
+			g.chip.Close() //nolint:errcheck
+			lcd.closeGroups()
+			return errors.Annotatef(err, "open lines chip=%s lines=%v", name, chipLines[name])
+		}
+		g.pins = pins
+		lcd.groups = append(lcd.groups, g)
+	}
+
+	// setter[i] corresponds to refs[i]; groups are searched by chip name so a
+	// line number shared by two chips still resolves to the right handle.
+	setters := make([]gpio.LineSetFunc, len(refs))
+	for i, r := range refs {
+		for _, g := range lcd.groups {
+			if g.chipName != r.chip {
+				continue
+			}
+			setters[i] = g.pins.SetFunc(r.line)
+			break
+		}
+		if setters[i] == nil {
+			panic("code error pin=" + r.chip + ":" + strconv.FormatUint(uint64(r.line), 10) + " not opened")
+		}
+	}
+	lcd.pin_rs, lcd.pin_rw, lcd.pin_e = setters[0], setters[1], setters[2]
+	lcd.pin_d4, lcd.pin_d5, lcd.pin_d6, lcd.pin_d7 = setters[3], setters[4], setters[5], setters[6]
 
 	lcd.init4()
 	return nil
+}
+
+func (lcd *LCD) closeGroups() {
+	for _, g := range lcd.groups {
+		if g.pins != nil {
+			g.pins.Close() //nolint:errcheck
+		}
+		if g.chip != nil {
+			g.chip.Close() //nolint:errcheck
+		}
+	}
+	lcd.groups = nil
+}
+
+func (lcd *LCD) flush() {
+	for _, g := range lcd.groups {
+		if g.pins != nil {
+			_ = g.pins.Flush() //nolint:errcheck
+		}
+	}
 }
 
 func (lcd *LCD) setAllPins(b byte) {
@@ -88,17 +181,17 @@ func (lcd *LCD) setAllPins(b byte) {
 	lcd.pin_d5(b)
 	lcd.pin_d6(b)
 	lcd.pin_d7(b)
-	lcd.pins.Flush() //nolint:errcheck
+	lcd.flush()
 }
 
 func (lcd *LCD) blinkE() {
 	lcd.pin_e(1)
 	// FIXME check error
-	lcd.pins.Flush() //nolint:errcheck
+	lcd.flush()
 	time.Sleep(1 * time.Microsecond)
 	lcd.pin_e(0)
 	// FIXME check error
-	lcd.pins.Flush() //nolint:errcheck
+	lcd.flush()
 	time.Sleep(1 * time.Microsecond)
 }
 
@@ -210,12 +303,4 @@ func (lcd *LCD) CursorYX(row uint8, column uint8) bool {
 	addr := (row-1)*ddramWidth + (column - 1)
 	lcd.Command(CommandAddress | Command(addr))
 	return true
-}
-
-func mustAtou32(s string) uint32 {
-	x, err := strconv.ParseUint(s, 10, 32)
-	if err != nil {
-		panic(err)
-	}
-	return uint32(x)
 }

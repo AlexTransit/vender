@@ -89,7 +89,7 @@ func (l *Log) LogToSyslog(tag string) {
 		return
 	}
 	var err error
-	for i := 0; i < logWriterSize; i++ {
+	for i := range logWriterSize {
 		l.logWriter[i], err = syslog.New(syslog.Priority(i), tag)
 		if err != nil {
 			l.LogToConsole()
@@ -102,7 +102,7 @@ func (l *Log) LogToConsole() {
 	if l == nil {
 		return
 	}
-	for i := 0; i < logWriterSize; i++ {
+	for i := range logWriterSize {
 		if i < 5 {
 			l.logWriter[i] = os.Stderr
 		} else {

@@ -13,7 +13,7 @@ const logMsgDisabled = "tele disabled"
 func (t *tele) GetState() tele_api.State { return t.currentState }
 
 func (t *tele) CommandReply(c *tele_api.Command, cr tele_api.CmdReplay) {
-	if te := t.teleEnable(); te {
+	if t.teleEnable() {
 		return
 	}
 	t.log.Infof("command replay (%v) executer Id(%d)", cr, c.Executer)
@@ -25,7 +25,7 @@ func (t *tele) CommandReply(c *tele_api.Command, cr tele_api.CmdReplay) {
 }
 
 func (t *tele) CookReply(c *tele_api.Command, cr tele_api.CookReplay, price ...uint32) {
-	if te := t.teleEnable(); te {
+	if t.teleEnable() {
 		return
 	}
 	t.log.Infof("command replay (%v) executer Id(%d)", cr, c.Executer)

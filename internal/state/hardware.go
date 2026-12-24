@@ -149,6 +149,7 @@ func (g *Global) Mega() (*mega.Client, error) {
 		devConfig := &g.Config.Hardware.Mega
 		megaConfig := &mega.Config{
 			SpiBus:        devConfig.Spi,
+			SpiMode:       devConfig.SpiMode,
 			SpiSpeed:      devConfig.SpiSpeed,
 			NotifyPinChip: devConfig.PinChip,
 			NotifyPinName: devConfig.Pin,

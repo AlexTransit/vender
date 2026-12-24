@@ -267,7 +267,9 @@ func (ms *MoneySystem) setDirtyLocked(dirty currency.Amount) {
 }
 
 func (ms *MoneySystem) ResetMoney() {
-	ms.locked_zero()
+	ms.lk.Lock()
+	ms.setDirtyLocked(0)
+	ms.lk.Unlock()
 }
 
 // XXX_InjectCoin is a test helper: it credits the given amount the same way
@@ -277,7 +279,7 @@ func (ms *MoneySystem) ResetMoney() {
 // EnsureValid is needed because in tests there is no real CoinValidator to
 // call SetValid with the supported nominals — without it, Add silently
 // rejects the amount (nominal group considers it invalid).
-func (ms *MoneySystem) XXX_InjectCoin(ctx context.Context, amount currency.Amount) error {
+func (ms *MoneySystem) InjectCoin(ctx context.Context, amount currency.Amount) error {
 	n := currency.Nominal(amount)
 	ms.lk.Lock()
 	ms.coinCredit.EnsureValid(n)

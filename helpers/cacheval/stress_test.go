@@ -28,19 +28,15 @@ func TestInt32ConsistentPair(t *testing.T) {
 	// single writer keeps the "value never decreases" invariant well-defined;
 	// multiple concurrent writers may commit out of order, which is allowed by
 	// the API contract and not the consistency bug under test.
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		for i := int32(2); !stop.Load(); i++ {
 			cv.Set(i)
 		}
-	}()
+	})
 
 	inconsistency := atomic.Int64{}
-	for r := 0; r < 8; r++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range 8 {
+		wg.Go(func() {
 			lastVal := int32(0)
 			lastTsFresh := false
 			for !stop.Load() {
@@ -58,7 +54,7 @@ func TestInt32ConsistentPair(t *testing.T) {
 					lastTsFresh = false
 				}
 			}
-		}()
+		})
 	}
 
 	time.Sleep(300 * time.Millisecond)

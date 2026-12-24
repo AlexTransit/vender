@@ -1,14 +1,15 @@
 package sound
 
-// used low level sound via github.com/hajimehoshi/ebiten/
-// need install a few packages
-//  apt install pkg-config libasound2-dev
+// Sound library public API and engine integration.
+//
+// Sound backend: direct ALSA via purego (internal/sound/alsa.go, ostream.go),
+// MP3 decoding via github.com/hajimehoshi/go-mp3, mixing in internal mixer.go.
+// No ebiten/oto dependency. Survives USB sound card disconnects: see ostream.go.
 
 import (
 	"bytes"
 	"context"
 	"errors"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,31 +17,25 @@ import (
 	"strings"
 	"sync"
 	"syscall"
-	"time"
 
 	"github.com/AlexTransit/vender/internal/engine"
 	sound_config "github.com/AlexTransit/vender/internal/sound/config"
 	"github.com/AlexTransit/vender/internal/state"
 	"github.com/AlexTransit/vender/log2"
-	"github.com/hajimehoshi/ebiten/v2/audio"
-	"github.com/hajimehoshi/ebiten/v2/audio/mp3"
 	"github.com/temoto/alive/v2"
 )
 
 type Sound struct {
-	config        *sound_config.Config
-	alive         *alive.Alive
-	log           *log2.Log
-	playerMu      sync.Mutex
-	volumeMu      sync.RWMutex
-	audioContext  *audio.Context
-	audioPlayer   *audio.Player
-	keyBeep       soundStream
-	moneyIn       soundStream
-	currentVolume float64
-}
-type soundStream struct {
-	Stream []byte
+	config   *sound_config.Config
+	alive    *alive.Alive
+	log      *log2.Log
+	mixer    *Mixer
+	stream   *OutputStream
+	cache    *pcmCache
+	volumeMu sync.RWMutex
+	volume   float64
+	keyBeep  []float32
+	moneyIn  []float32
 }
 
 var (
@@ -52,6 +47,8 @@ func Init(ctx context.Context, startingVMC bool) {
 	g := state.GetGlobal(ctx)
 	s.config = &g.Config.Sound
 	s.alive = g.Alive
+	s.mixer = NewMixer(s.config.SampleRate)
+	s.cache = newPCMCache(s.config.SampleRate)
 	g.Engine.RegisterNewFuncAgr("sound(?)", func(ctx context.Context, arg engine.Arg) error {
 		_ = PlayFileNoWait(arg.(string))
 		return nil
@@ -70,31 +67,62 @@ func Init(ctx context.Context, startingVMC bool) {
 	g.Engine.RegisterNewFuncAgr("sound.volume(?)", func(ctx context.Context, arg engine.Arg) error { SetVolume(arg.(int16)); return nil })
 
 	g.Engine.RegisterNewFunc("sound.volume.default", func(ctx context.Context) error { SetDefaultVolume(); return nil })
-	// g.Engine.RegisterNewFunc("key.beep", func(ctx context.Context) error { PlayKeyBeep(); return nil })
 
 	if s.config.Disabled {
 		return
 	}
 	s.log = g.Log
 	SetDefaultVolume()
-	audioContext := audio.NewContext(s.config.SampleRate)
-	s.audioContext = audioContext
-	// g.Engine.Exec(ctx, g.Engine.Resolve("sound(cat.mp3)"))
+
+	// Start the output stream. If the card is not available yet, the stream
+	// still starts (it will fall back to null and retry in background).
+	if err := startStream(); err != nil {
+		s.log.Errorf("sound: stream start error: %v", err)
+	}
+
 	if startingVMC {
 		go func() {
-			// PlayVmcStarting()
-			s.keyBeep.prepare("keyBeep", s.config.KeyBeep)
-			s.moneyIn.prepare("money in", s.config.MoneyIn)
+			s.prepareSound("keyBeep", &s.keyBeep, s.config.KeyBeep)
+			s.prepareSound("moneyIn", &s.moneyIn, s.config.MoneyIn)
 		}()
 	}
 }
 
-func PlayKeyBeep() { playStream(&s.keyBeep) }
-func PlayMoneyIn() { playStream(&s.moneyIn) }
+// startStream creates the ALSA output stream fed by the mixer.
+func startStream() error {
+	devices := deviceCandidates(s.config.Device)
+	stream, err := NewOutputStream(s.mixer, s.config.SampleRate, devices, s.logf)
+	if err != nil {
+		return err
+	}
+	s.stream = stream
+	s.logf("sound: output device=%s", stream.DeviceName())
+	return nil
+}
+
+func (s *Sound) logf(format string, args ...any) {
+	if s.log != nil {
+		s.log.Infof(format, args...)
+	}
+}
+
+func PlayKeyBeep() { overlayPlay(&s.keyBeep) }
+func PlayMoneyIn() { overlayPlay(&s.moneyIn) }
+
+func overlayPlay(pcm *[]float32) {
+	if s.config == nil || s.config.Disabled || *pcm == nil {
+		return
+	}
+	s.mixer.PlayOverlay(*pcm)
+}
+
 func SetVolume(v int16) {
 	s.volumeMu.Lock()
-	s.currentVolume = float64(v) / 100
+	s.volume = float64(v) / 100
 	s.volumeMu.Unlock()
+	if s.mixer != nil {
+		s.mixer.SetVolume(s.volume)
+	}
 }
 
 // set volume from config
@@ -107,13 +135,13 @@ func SetDefaultVolume() {
 
 func getCurrentVolume() float64 {
 	s.volumeMu.RLock()
-	v := s.currentVolume
+	v := s.volume
 	s.volumeMu.RUnlock()
 	return v
 }
 
 func TextSpeech(tts string) {
-	if s.config == nil || s.audioContext == nil || len(s.config.TTSExec) == 0 || s.config.TTSExec[0] == "" {
+	if s.config == nil || s.config.Disabled || len(s.config.TTSExec) == 0 || s.config.TTSExec[0] == "" {
 		return
 	}
 	stdout := bytes.NewBuffer(nil)
@@ -125,7 +153,6 @@ func TextSpeech(tts string) {
 		ttsArgs = append(ttsArgs, "--output_raw")
 	}
 	cmd := exec.Command(s.config.TTSExec[0], ttsArgs...)
-	// cmd.Dir = "/home/vmc/00"
 	cmd.Dir = filepath.Dir(s.config.TTSExec[0])
 	cmd.Stdin = stdin
 	cmd.Stdout = stdout
@@ -135,18 +162,34 @@ func TextSpeech(tts string) {
 		s.log.Errf("speech(%s) error:%v", tts, err)
 		return
 	}
-	p := s.audioContext.NewPlayerFromBytes(stdout.Bytes())
-	p.SetVolume(getCurrentVolume())
-	p.Play()
+	pcm, err := ttsOutputToMonoPCM(stdout.Bytes())
+	if err != nil {
+		s.log.Errf("speech(%s) decode error: %v", tts, err)
+		return
+	}
+	s.mixer.PlayOverlay(pcm)
+}
+
+// ttsOutputToMonoPCM converts TTS raw output (16-bit LE mono or stereo PCM
+// at the configured sample rate) to mono float32.
+func ttsOutputToMonoPCM(raw []byte) ([]float32, error) {
+	if len(raw) < 2 {
+		return nil, errors.New("tts: empty output")
+	}
+	// TTS (piper --output_raw) outputs 16-bit LE mono PCM.
+	n := len(raw) / 2
+	out := make([]float32, n)
+	for i := 0; i < n; i++ {
+		v := int16(raw[2*i]) | int16(raw[2*i+1])<<8
+		out[i] = float32(v) / 32768
+	}
+	return out, nil
 }
 
 func PlayFile(file string) {
 	s.alive.Add(1)
 	if err := PlayFileNoWait(file); err == nil {
-		s.playerMu.Lock()
-		player := s.audioPlayer
-		s.playerMu.Unlock()
-		waitingEndPlay(player)
+		s.mixer.WaitDone()
 	}
 	s.alive.Done()
 }
@@ -160,97 +203,60 @@ func PlayFileNoWait(file string) error {
 }
 
 func Stop() {
-	s.playerMu.Lock()
-	defer s.playerMu.Unlock()
-	stopLocked()
+	s.mixer.Stop()
 }
 
-func stopLocked() {
-	if s.audioPlayer == nil {
-		return
-	}
-	if s.audioPlayer.IsPlaying() {
-		s.audioPlayer.Pause()
-	}
-	s.audioPlayer.Close()
-	s.audioPlayer = nil
-}
-
-// play file. stopping if played other
+// playMP3controlled plays file as the main (modal) sound,
+// stopping any previous main playback.
 func playMP3controlled(file string) (err error) {
-	if s.config == nil || s.config.Disabled || s.audioContext == nil {
+	if s.config == nil || s.config.Disabled {
 		return nil
 	}
 	if file == "" {
 		return errors.New("play imposible")
 	}
-	Stop()
-	f, err := os.Open(s.config.Folder + file)
+
+	pcm, err := s.loadMainPCM(file)
 	if err != nil {
-		return
+		return err
 	}
-	// str, err := mp3.DecodeWithoutResampling(f)
-	str, err := mp3.DecodeWithSampleRate(s.config.SampleRate, f)
-	if err != nil {
-		f.Close()
-		return
-	}
-	player, err := s.audioContext.NewPlayer(str)
-	if err != nil {
-		f.Close()
-		return
-	}
-	player.SetVolume(getCurrentVolume())
-	s.playerMu.Lock()
-	stopLocked()
-	s.audioPlayer = player
-	s.playerMu.Unlock()
-	go func() {
-		player.Play()
-		waitingEndPlay(player)
-		f.Close()
-	}()
+	s.mixer.PlayMain(pcm)
 	s.log.Infof("play %s", file)
 	return nil
 }
 
-func waitingEndPlay(player *audio.Player) {
-	if player == nil {
-		return
+// loadMainPCM loads and caches the MP3 for main playback.
+func (s *Sound) loadMainPCM(file string) ([]float32, error) {
+	key := "main:" + file
+	if pcm, ok := s.cache.get(key); ok {
+		return pcm, nil
 	}
-	for player.IsPlaying() {
-		time.Sleep(100 * time.Millisecond)
+	path := s.config.Folder + file
+	if _, err := os.Stat(path); err != nil {
+		return nil, err
 	}
-	player.Close()
+	pcm, fileRate, err := mp3ReaderToMonoPCMPath(path)
+	if err != nil {
+		return nil, err
+	}
+	if fileRate > 0 && fileRate != s.config.SampleRate {
+		pcm = resampleTo(pcm, fileRate, s.config.SampleRate)
+	}
+	s.cache.put(key, pcm)
+	return pcm, nil
 }
 
-func (ss *soundStream) prepare(name string, file string) {
-	var err error
-	ss.Stream, err = loadStream(file)
+func (ss *Sound) prepareSound(name string, dst *[]float32, file string) {
+	if file == "" {
+		return
+	}
+	pcm, fileRate, err := mp3ReaderToMonoPCMPath(s.config.Folder + file)
 	if err != nil {
 		s.log.Errorf("load sound %s (%+v)", name, err)
-	}
-}
-
-func loadStream(file string) ([]byte, error) {
-	f, err := os.Open(s.config.Folder + file)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	bs, err := mp3.DecodeWithSampleRate(s.config.SampleRate, f)
-	if err != nil {
-		return nil, err
-	}
-	soundStream, err := io.ReadAll(bs)
-	return soundStream, err
-}
-
-func playStream(ss *soundStream) {
-	if s.config == nil || s.config.Disabled || s.audioContext == nil || ss == nil || len(ss.Stream) == 0 {
 		return
 	}
-	p := s.audioContext.NewPlayerFromBytes(ss.Stream)
-	p.SetVolume(getCurrentVolume())
-	p.Play()
+	if fileRate > 0 && fileRate != s.config.SampleRate {
+		pcm = resampleTo(pcm, fileRate, s.config.SampleRate)
+	}
+	*dst = pcm
 }

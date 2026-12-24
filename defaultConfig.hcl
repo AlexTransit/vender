@@ -112,10 +112,10 @@ hardware {
   hd44780 {
 # RU: включить поддержку HD44780 дисплея.
     enable   = true
-# RU: путь к gpiochip для управления пинами дисплея.
+# RU: путь к gpiochip для управления пинами дисплея. Если в pinmap указан только номер пина (без префикса чипа), используется этот gpiochip.
     pin_chip = "/dev/gpiochip0"
 
-# RU: распиновка для четырех битного подключения дисплея. RS, RW, E, D4, D5, D6, D7. Значения должны быть номерами пинов на gpiochip.
+# RU: распиновка для четырех битного подключения дисплея. RS, RW, E, D4, D5, D6, D7. Каждое значение — номер пина на gpiochip из pin_chip ("13") или ссылка на любой gpiochip в формате "/dev/gpiochipN:номер" ("/dev/gpiochip1:5"). Пины дисплея могут находиться на разных gpiochip.
     pinmap {
       rs = "13"
       rw = "14"
@@ -165,7 +165,6 @@ hardware {
 
     log_debug   = false
     uart_device = ""
-    # uart_driver = "dummy"
     uart_driver = "mega"
   }
 
@@ -308,8 +307,10 @@ sound {
   tts_exec       = ["/home/vmc/vender-db/audio/tts/piper", "--model", "/home/vmc/vender-db/audio/tts/ruslan/voice.onnx", "--config", "/home/vmc/vender-db/audio/tts/ruslan/voice.json"]
 # RU: Частота дискретизации аудио файлов в Гц.
 # EN: Audio file sample rate in Hz.
-  sample_rate = 11025
-
+  sample_rate    = 11025
+# RU: Имя ALSA-устройства (например "plughw:2,0"). Пусто - автоопределение.
+# EN: ALSA device name (e.g. "plughw:2,0"). Empty means auto-detect.
+  device         = ""
 }
 
 # RU: Конфигурация для системы наблюдения за сервисом. Если стророжевую собаку не кормить то сервис будет перезапущен.
@@ -317,7 +318,7 @@ watchdog {
 # RU: Если true, то WatchDog для systemd отключен. Если отключить WatchDog, то при зависании сервиса он не будет перезапущен.
 # EN: If true, the WatchDog for systemd is disabled. If you disable the WatchDog, then when the service hangs, it will not be restarted.
   disabled = false
-# RU: когда автомат закончил готовить то создается папка на RamDrive. если в момент приготовления было отключение питания, то папки нет и нужно сделать инициальзацию с выдачей стакана.
+# RU: когда автомат закончил готовить то создается папка на RamDrive. если в момент приготовления было отключение питания, то папки нет и нужно сделать инициализацию с выдачей стакана.
 # EN: when the automaton finished preparing, a folder is created on RamDrive. if there was a power outage during preparation, then there is no folder and initialization with cup dispensing is required.
   folder   = "/run/vender/"
 }
@@ -356,7 +357,7 @@ engine {
       price = 60 
 # RU: сценарий приготовления напитка. может содержать псевдонимы.
       scenario = " preset add.coffee(5) add.chocolate(30) mix_midle w_hot85 add.peanut(7) cup_serve_p "
-# RU: отключить напиток. если true, то напиток не будет отображаться в меню и не будет доступен для приготовления. п
+# RU: отключить напиток. если true, то напиток не будет отображаться в меню и не будет доступен для приготовления.
 	  disabled = true
     }
 # RU: код напитка. должен быть уникальным для каждого напитка.
