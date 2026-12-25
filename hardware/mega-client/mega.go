@@ -75,21 +75,40 @@ func NewClient(config *Config, log *log2.Log) (*Client, error) {
 		return nil, errors.Annotate(err, "mega hw.open")
 	}
 
-	// notifyLoop must run before handshake, otherwise notify edges are not consumed
+	// A concurrent Close() can close notifych while handshake is running,
+	// causing "send on closed channel" panics in the notifyLoop goroutine.
+	// Guard the handshake against that; if the client was closed during the
+	// handshake, treat it as a normal close.
 	c.alive.Add(1)
-	go c.notifyLoop()
-
-	if err := c.handshake(); err != nil {
+	go func() {
+		if err := safeDo(func() error { c.notifyLoop(); return nil }); err != nil {
+			c.Log.Error(err)
+		}
+		c.alive.Done()
+	}()
+	handshakeErr := safeDo(c.handshake)
+	if handshakeErr != nil && c.alive.IsRunning() {
 		c.Close()
-		return nil, errors.Annotate(err, "mega handshake")
+		return nil, errors.Annotate(handshakeErr, "mega handshake")
 	}
 
-	if !config.DontUseRawMode {
-		c.alive.Add(1)
+	if !config.DontUseRawMode && c.alive.Add(1) {
 		go c.ioLoop()
 	}
 
 	return c, nil
+}
+
+// safeDo runs f and converts any panic into an error.
+func safeDo(f func() error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			if err == nil {
+				err = errors.New(fmt.Sprint(r))
+			}
+		}
+	}()
+	return f()
 }
 
 // Thread-safe and idempotent.
@@ -349,8 +368,14 @@ func (c *Client) ioWait(timeout time.Duration) bool {
 }
 
 func (c *Client) notifyLoop() {
-	defer c.alive.Done()
 	stopch := c.alive.StopChan()
+	// Close() closes notifych concurrently, so sends can race. Recover from
+	// "send on closed channel" and treat as shutdown.
+	defer func() {
+		if r := recover(); r != nil {
+			c.Log.Debugf("%s notifyLoop shutdown race: %v", modName, r)
+		}
+	}()
 
 	if value, err := c.hw.notifier.Read(); err != nil {
 		c.Log.Error(errors.Annotatef(err, "%s notifyLoop start Read()", modName))
@@ -518,7 +543,11 @@ func (c *Client) parse(buf []byte, f *Frame) error {
 	for i := 0; i+1 < len(f.Fields.TwiData); i += 2 {
 		twitem := binary.BigEndian.Uint16(f.Fields.TwiData[i : i+2])
 		if len(c.TwiChan) == 0 {
-			c.TwiChan <- twitem
+			select {
+			case c.TwiChan <- twitem:
+			default:
+				c.Log.Debugf("IGNORE twitem. TwiChan full")
+			}
 		} else {
 			c.Log.Debugf("IGNORE twitem. TwiChan not empty")
 		}
