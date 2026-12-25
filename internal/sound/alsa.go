@@ -19,10 +19,10 @@ import (
 )
 
 const (
-	sndPCMStreamPlayback       = 0
-	sndPCMFormatS16LE          = 2
-	sndPCMAccessRWInterleaved  = 3
-	sndPCMOpenNonBlock uint32 = 2 // not used, kept for clarity
+	sndPCMStreamPlayback             = 0
+	sndPCMFormatS16LE                = 2
+	sndPCMAccessRWInterleaved        = 3
+	sndPCMOpenNonBlock        uint32 = 2 // not used, kept for clarity
 )
 
 var (

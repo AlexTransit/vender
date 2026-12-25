@@ -31,6 +31,8 @@ func testEnv(t *testing.T) *tenv {
 	notifyMock := &gpio_mock.MockEvent{}
 	notifyMock.On("Close").Return(nil)
 	notifyMock.On("Read").Return(byte(0), nil)
+	// notifyLoop keeps looping while alive, so Wait must return timeout
+	// every time, not just after the first call (last value is returned then).
 	notifyMock.On("Wait", mock.AnythingOfType("time.Duration")).Return(gpio.EventData{}, errors.Timeoutf("")).After(100 * time.Millisecond)
 
 	env := &tenv{

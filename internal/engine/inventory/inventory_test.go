@@ -48,7 +48,7 @@ func TestStockLowBlocksSpend(t *testing.T) {
 
 	err := d.Validate()
 	require.Error(t, err, "expected 'low' validation error on empty stock")
-	assert.Contains(t, err.Error(), "cream low")
+	assert.Contains(t, err.Error(), "low-cream")
 
 	// Do() must refuse too, not just Validate()
 	err = e.Exec(ctx, d)
