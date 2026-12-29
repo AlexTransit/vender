@@ -24,11 +24,8 @@ jobs:
 
       - name: Install cross toolchains (arm64, armhf)
         run: |
-          # Ubuntu 24.04 moved sources to deb822 format; dpkg --add-architecture
-          # breaks apt there, so install cross-compiler .deb files directly.
-          sudo apt-get download gcc-arm-linux-gnueabihf gcc-aarch64-linux-gnu
-          sudo dpkg -i gcc-arm-linux-gnueabihf_*.deb gcc-aarch64-linux-gnu_*.deb
-          sudo rm -f gcc-arm-linux-gnueabihf_*.deb gcc-aarch64-linux-gnu_*.deb
+          sudo apt-get update -qq
+          sudo apt-get install -y gcc-arm-linux-gnueabihf gcc-aarch64-linux-gnu
 
       - name: Build (amd64)
         run: go build ./...
