@@ -22,6 +22,14 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Install cross toolchains (arm64, armhf)
+        run: |
+          sudo dpkg --add-architecture arm64
+          sudo dpkg --add-architecture armhf
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+          sudo apt-get install -y -qq gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
+
       - name: Build (amd64)
         run: go build ./...
 
@@ -30,13 +38,8 @@ jobs:
           GOOS: linux
           GOARCH: arm64
           CGO_ENABLED: 1
+          CC: aarch64-linux-gnu-gcc
         run: go build ./...
-
-      - name: Install arm cross toolchain
-        run: |
-          sudo dpkg --add-architecture armhf
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
 
       - name: Build (arm v7)
         env:
