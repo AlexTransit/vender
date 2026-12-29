@@ -16,6 +16,7 @@ import (
 	"github.com/AlexTransit/vender/helpers"
 	config_global "github.com/AlexTransit/vender/internal/config"
 	"github.com/AlexTransit/vender/internal/types"
+	"github.com/AlexTransit/vender/internal/watchdog"
 	"github.com/AlexTransit/vender/log2"
 	"github.com/juju/errors"
 	"github.com/temoto/iodin/client/go-iodin"
@@ -267,15 +268,11 @@ func (g *Global) GetDeviceConfig(name string) (config_global.DeviceConfig, error
 
 // Drivers call RegisterDevice to declare device support.
 // probe is called only for devices enabled in config.
-func (g *Global) RegisterDevice(name string, dev types.Devicer, probe func() error) error {
+func (g *Global) RegisterDevice(name string, dev types.Devicer, probe func() error) {
 	d, ok, err := g.getDevice(name)
 	g.Log.Debugf("RegisterDevice name=%s ok=%t err=%v", name, ok, err)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		// device is not listed in config
-		return nil
+	if err != nil || !ok {
+		return
 	}
 
 	d.Lock()
@@ -283,13 +280,14 @@ func (g *Global) RegisterDevice(name string, dev types.Devicer, probe func() err
 	d.dev = dev
 
 	err = probe()
+	if err == nil {
+		return
+	}
 	err = errors.Annotatef(err, "probe device=%s required=%t", name, d.config.Required)
 	g.Error(err)
-	// TODO err=offline + Required=false -> return nil
-	if !d.config.Required {
-		return nil
+	if d.config.Required {
+		watchdog.SetBroken()
 	}
-	return err
 }
 
 func (g *Global) CheckDevices() error {
