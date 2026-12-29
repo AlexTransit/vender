@@ -24,7 +24,8 @@ jobs:
 
       - name: Install cross toolchains (arm64, armhf)
         run: |
-          sudo dpkg --add-architecture arm64
+          # armhf must stay the primary arch: the x86_64 amd64 build runs on the
+          # host, so the host arch must not be removed.
           sudo dpkg --add-architecture armhf
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc-aarch64-linux-gnu libc6-dev-arm64-cross
