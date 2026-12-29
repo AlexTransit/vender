@@ -137,6 +137,10 @@ type MoneyStruct struct {
 	MinimalBill int `hcl:"minimal_bill"`
 	// RU: максимальная купюра. сумма, больше которой аппарат не будет принимать деньги.
 	MaximumBill int `hcl:"maximum_bill"`
+	// // RU: минимальная монета.
+	// MinimalCoin int `hcl:"minimal_coin"`
+	// RU: максимальная монета.
+	MaximumCoin int `hcl:"maximum_coin"`
 }
 
 var VMC = newDefaultConfig()

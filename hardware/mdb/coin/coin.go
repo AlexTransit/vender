@@ -69,6 +69,7 @@ type CoinAcceptor struct { //nolint:maligned
 	infoIdentification string
 	dispenseStrategy   dispenseStrategy
 	pollmu             sync.Mutex // isolate active/idle polling
+	max_coin           currency.Amount
 
 	// parsed from SETUP
 	supportedFeatures Features
@@ -124,6 +125,7 @@ func (ca *CoinAcceptor) init(ctx context.Context) error {
 		return err
 	}
 	ca.Device.Init(mdbus, 0x08, "coin", binary.BigEndian)
+	ca.max_coin = currency.Amount(g.Config.Money.MaximumCoin)
 	ca.dispenseStrategy = dispenseStrategy(g.Config.Hardware.Mdb.Coin.DispenseStrategy)
 	ca.scalingFactor = 1
 	g.Engine.RegisterNewFunc(
@@ -313,7 +315,7 @@ func (ca *CoinAcceptor) DispenceCoin(nominal currency.Nominal) (complete bool, e
 }
 
 func (ca *CoinAcceptor) CoinRun(alive *alive.Alive, returnEvent func(money.ValidatorEvent)) {
-	ca.EnableAccept(1000)
+	ca.EnableAccept(ca.max_coin)
 	refreshTime := time.Duration(200 * time.Millisecond)
 	refreshTimer := time.NewTimer(refreshTime)
 	ca.pollmu.Lock()

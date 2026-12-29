@@ -131,6 +131,8 @@ func newDefaultConfig() *Config {
 			CreditMax:   100,
 			MinimalBill: 10,
 			MaximumBill: 200,
+			// MinimalCoin: 1,
+			MaximumCoin: 10,
 		},
 		Hardware: HardwareStruct{
 			EvendDevices: map[string]DeviceConfig{},
