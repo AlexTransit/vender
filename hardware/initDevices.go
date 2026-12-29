@@ -16,48 +16,53 @@ func InitMDBDevices(ctx context.Context) error {
 	errch := make(chan error, 16)
 	wg := sync.WaitGroup{}
 
+	// enum functions register devices in-place; errors are logged via g.Error.
+	enum := func(f func(context.Context) error) {
+		wg.Add(1)
+		go helpers.WrapErrChan(&wg, errch, func() error { f(ctx); return nil })
+	}
+
 	for _, rd := range g.Config.Hardware.EvendDevices {
 		if rd.Disabled {
 			continue
 		}
-		wg.Add(1)
 		switch rd.Name {
 		case "bill":
-			go helpers.WrapErrChan(&wg, errch, func() error { return bill.Enum(ctx) })
+			enum(bill.Enum)
 		case "coin":
-			go helpers.WrapErrChan(&wg, errch, func() error { return coin.InitDevice(ctx) })
+			enum(coin.InitDevice)
 		case "evend.conveyor":
-			go helpers.WrapErrChan(&wg, errch, func() error { return evend.EnumConveyor(ctx) })
+			enum(evend.EnumConveyor)
 		case "evend.cup":
-			go helpers.WrapErrChan(&wg, errch, func() error { return evend.EnumCup(ctx) })
+			enum(evend.EnumCup)
 		case "evend.elevator":
-			go helpers.WrapErrChan(&wg, errch, func() error { return evend.EnumElevator(ctx) })
+			enum(evend.EnumElevator)
 		case "evend.espresso":
-			go helpers.WrapErrChan(&wg, errch, func() error { return evend.EnumEspresso(ctx) })
+			enum(evend.EnumEspresso)
 		case "evend.mixer":
-			go helpers.WrapErrChan(&wg, errch, func() error { return evend.EnumMixer(ctx) })
+			enum(evend.EnumMixer)
 		case "evend.valve":
-			go helpers.WrapErrChan(&wg, errch, func() error { return evend.EnumValve(ctx) })
+			enum(evend.EnumValve)
 		case "evend.multihopper":
-			go helpers.WrapErrChan(&wg, errch, func() error { return evend.EnumMultiHopper(ctx) })
+			enum(evend.EnumMultiHopper)
 		case "evend.hopper1":
-			go helpers.WrapErrChan(&wg, errch, func() error { return evend.EnumHopper(ctx, 1) })
+			enum(hopper1)
 		case "evend.hopper2":
-			go helpers.WrapErrChan(&wg, errch, func() error { return evend.EnumHopper(ctx, 2) })
+			enum(hopper2)
 		case "evend.hopper3":
-			go helpers.WrapErrChan(&wg, errch, func() error { return evend.EnumHopper(ctx, 3) })
+			enum(hopper3)
 		case "evend.hopper4":
-			go helpers.WrapErrChan(&wg, errch, func() error { return evend.EnumHopper(ctx, 4) })
+			enum(hopper4)
 		case "evend.hopper5":
-			go helpers.WrapErrChan(&wg, errch, func() error { return evend.EnumHopper(ctx, 5) })
+			enum(hopper5)
 		case "evend.hopper6":
-			go helpers.WrapErrChan(&wg, errch, func() error { return evend.EnumHopper(ctx, 6) })
+			enum(hopper6)
 		case "evend.hopper7":
-			go helpers.WrapErrChan(&wg, errch, func() error { return evend.EnumHopper(ctx, 7) })
+			enum(hopper7)
 		case "evend.hopper8":
-			go helpers.WrapErrChan(&wg, errch, func() error { return evend.EnumHopper(ctx, 8) })
+			enum(hopper8)
 		default:
-			wg.Done()
+			// unhandled device names are reported by g.CheckDevices()
 		}
 	}
 	wg.Wait()
@@ -65,3 +70,12 @@ func InitMDBDevices(ctx context.Context) error {
 	close(errch)
 	return helpers.FoldErrChan(errch)
 }
+
+func hopper1(ctx context.Context) error { return evend.EnumHopper(ctx, 1) }
+func hopper2(ctx context.Context) error { return evend.EnumHopper(ctx, 2) }
+func hopper3(ctx context.Context) error { return evend.EnumHopper(ctx, 3) }
+func hopper4(ctx context.Context) error { return evend.EnumHopper(ctx, 4) }
+func hopper5(ctx context.Context) error { return evend.EnumHopper(ctx, 5) }
+func hopper6(ctx context.Context) error { return evend.EnumHopper(ctx, 6) }
+func hopper7(ctx context.Context) error { return evend.EnumHopper(ctx, 7) }
+func hopper8(ctx context.Context) error { return evend.EnumHopper(ctx, 8) }

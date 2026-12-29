@@ -111,9 +111,10 @@ func InitDevice(ctx context.Context) error {
 	CoinValidator = new(CoinAcceptor)
 	ca := CoinValidator
 	g := state.GetGlobal(ctx)
-	return g.RegisterDevice(deviceName, ca, func() error {
+	g.RegisterDevice(deviceName, ca, func() error {
 		return ca.init(ctx)
 	})
+	return nil
 }
 
 func (ca *CoinAcceptor) init(ctx context.Context) error {

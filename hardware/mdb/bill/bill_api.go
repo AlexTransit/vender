@@ -16,7 +16,8 @@ func Enum(ctx context.Context) error {
 	dev := &BillValidator{}
 	// TODO dev.init() without IO
 	// TODO g.RegisterDevice(deviceName, dev, dev.Probe)
-	return g.RegisterDevice(deviceName, dev, func() error { return dev.init(ctx) })
+	g.RegisterDevice(deviceName, dev, func() error { return dev.init(ctx) })
+	return nil
 }
 
 type Biller interface {
