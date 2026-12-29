@@ -125,7 +125,7 @@ func (ca *CoinAcceptor) init(ctx context.Context) error {
 		return err
 	}
 	ca.Device.Init(mdbus, 0x08, "coin", binary.BigEndian)
-	ca.max_coin = currency.Amount(g.Config.Money.MaximumCoin)
+	ca.max_coin = currency.Amount(g.Config.Money.MaximumCoin * g.Config.Money.Scale)
 	ca.dispenseStrategy = dispenseStrategy(g.Config.Hardware.Mdb.Coin.DispenseStrategy)
 	ca.scalingFactor = 1
 	g.Engine.RegisterNewFunc(

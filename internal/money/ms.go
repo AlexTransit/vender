@@ -269,6 +269,15 @@ func (ms *MoneySystem) setDirtyLocked(dirty currency.Amount) {
 func (ms *MoneySystem) ResetMoney() {
 	ms.lk.Lock()
 	ms.setDirtyLocked(0)
+	ms.coinCredit.Clear()
+	ms.billCredit.Clear()
+	ms.lk.Unlock()
+}
+
+func (ms *MoneySystem) ResetCredit() {
+	ms.lk.Lock()
+	ms.coinCredit.Clear()
+	ms.billCredit.Clear()
 	ms.lk.Unlock()
 }
 

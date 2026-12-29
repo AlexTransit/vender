@@ -426,6 +426,7 @@ func (ui *UI) onServiceEnd(ctx context.Context) types.UiState {
 		return types.StateBroken
 	}
 	watchdog.Enable()
+	ui.ms.ResetCredit()
 	return types.StateDefault
 }
 
