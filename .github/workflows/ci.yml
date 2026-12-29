@@ -32,12 +32,19 @@ jobs:
           CGO_ENABLED: 1
         run: go build ./...
 
+      - name: Install arm cross toolchain
+        run: |
+          sudo dpkg --add-architecture armhf
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
+
       - name: Build (arm v7)
         env:
           GOOS: linux
           GOARCH: arm
           GOARM: 7
           CGO_ENABLED: 1
+          CC: arm-linux-gnueabihf-gcc
         run: go build ./...
 
       - name: Test
